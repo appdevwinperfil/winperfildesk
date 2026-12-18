@@ -45,7 +45,11 @@ static mut LATEST_SEED: i32 = 0;
 #[inline]
 fn get_update_temp_dir() -> PathBuf {
     let euid = unsafe { hbb_common::libc::geteuid() };
-    Path::new("/tmp").join(format!(".rustdeskupdate-{}", euid))
+    Path::new("/tmp").join(format!(
+        ".{}update-{}",
+        crate::get_app_name().to_lowercase(),
+        euid
+    ))
 }
 
 #[inline]
@@ -931,7 +935,8 @@ pub fn extract_update_dmg(file: &str) {
 }
 
 fn extract_dmg(dmg_path: &str, target_dir: &str) -> ResultType<()> {
-    let mount_point = "/Volumes/RustDeskUpdate";
+    let mount_point = format!("/Volumes/{}Update", crate::get_app_name());
+    let mount_point = mount_point.as_str();
     let target_path = Path::new(target_dir);
 
     if target_path.exists() {
@@ -947,8 +952,8 @@ fn extract_dmg(dmg_path: &str, target_dir: &str) -> ResultType<()> {
         bail!("Failed to attach DMG image at {}: {:?}", dmg_path, status);
     }
 
-    struct DmgGuard(&'static str);
-    impl Drop for DmgGuard {
+    struct DmgGuard<'a>(&'a str);
+    impl Drop for DmgGuard<'_> {
         fn drop(&mut self) {
             let _ = Command::new("hdiutil")
                 .args(&["detach", self.0, "-force"])
