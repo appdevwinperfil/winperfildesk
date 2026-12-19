@@ -620,7 +620,21 @@ jobs:
 
       - name: Install build runtime
         run: |
-          brew install llvm create-dmg
+          # On Intel runners Homebrew has no prebuilt bottles, so `brew install llvm`
+          # compiles LLVM (and python, cmake, z3...) from source: ~4h, and then fails
+          # on `brew link` conflicts. Only install llvm where bottles exist (Apple
+          # silicon) and use the Xcode/CLT libclang on Intel.
+          if [ "$(uname -m)" = "arm64" ]; then
+              brew install llvm create-dmg
+          else
+              brew install create-dmg
+              for d in /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib /Library/Developer/CommandLineTools/usr/lib; do
+                  if [ -e "$d/libclang.dylib" ]; then
+                      echo "LIBCLANG_PATH=$d" >> "$GITHUB_ENV"
+                      break
+                  fi
+              done
+          fi
           # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
           if command -v pkg-config &>/dev/null; then
               echo "pkg-config is already installed"
